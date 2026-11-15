@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>實戰選股 — FundLens</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+  <style>
+    .controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;align-items:end}
+    .ctl label{display:block;font-size:.72rem;font-weight:600;color:var(--text-muted);letter-spacing:.6px;margin-bottom:6px}
+    .ctl input,.ctl select{width:100%;padding:9px 12px;border-radius:var(--radius-sm);border:1px solid var(--border-em);background:var(--bg-input);color:var(--text);font-family:var(--font);font-size:.875rem;outline:none;color-scheme:dark}
+    .ctl input:focus,.ctl select:focus{border-color:var(--gold)}
+    .section-title{font-size:1rem;font-weight:700;color:var(--text);margin:28px 0 12px}
+    .pick-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+    .pick-card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-md);padding:18px 20px}
+    .pick-card .tag{display:inline-block;font-size:.7rem;font-weight:700;color:#0D1117;background:var(--gold);border-radius:999px;padding:3px 10px;letter-spacing:.4px}
+    .pick-card h3{font-size:1.3rem;margin:10px 0 2px}
+    .pick-card .mono{color:var(--text-muted);font-size:.8rem}
+    .dims{display:grid;grid-template-columns:repeat(2,1fr);gap:6px 14px;margin:12px 0;font-size:.8rem}
+    .dims b{font-family:var(--font-mono);color:var(--text);float:right}
+    .dims .hl{color:var(--gold)}
+    .reason-text{font-size:.78rem;color:var(--text-sub);line-height:1.7}
+    .pick-foot{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:12px;font-size:.78rem;color:var(--text-muted)}
+    .pick-foot a{color:var(--gold)}
+    .summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:0 0 16px}
+    .summary-card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-md);padding:18px 20px}
+    .summary-card .metric-value{font-size:1.6rem;margin:8px 0 4px}
+    .summary-card .sub{font-size:.78rem;color:var(--text-muted)}
+    .notice{font-size:.8rem;color:var(--text-sub);background:rgba(230,184,74,.06);border:1px solid rgba(230,184,74,.2);border-radius:var(--radius-sm);padding:10px 14px;margin-top:14px;line-height:1.6}
+    .notice.warn{background:rgba(255,107,107,.06);border-color:rgba(255,107,107,.25)}
+    .chart-box{position:relative;height:340px}
+    @media(max-width:640px){.chart-box{height:260px}}
+    .num{font-family:var(--font-mono);text-align:right;white-space:nowrap}
+    th.num{text-align:right}
+    tr.picked td{background:rgba(230,184,74,.08)}
+    tr.out td{opacity:.5}
+    .reason{font-size:.75rem;color:var(--negative);white-space:normal;min-width:160px}
+    .warn-text{font-size:.72rem;color:var(--gold);display:block}
+    .w-sub{display:block;font-size:.7rem;color:var(--text-muted)}
+    .rule-list{font-size:.8rem;color:var(--text-sub);line-height:1.8;padding-left:18px;margin:0}
+    .loading{display:flex;align-items:center;gap:10px;color:var(--text-muted);padding:40px 0;justify-content:center}
+    .spinner{width:18px;height:18px;border:2px solid var(--border-em);border-top-color:var(--gold);border-radius:50%;animation:spin .8s linear infinite}
+    @keyframes spin{to{transform:rotate(360deg)}}
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="index.html" class="logo">Fund<span>Lens</span></a>
+      <nav class="main-nav">
+        <a href="index.html">首頁</a>
+        <a href="screen.html">成分股篩選</a>
+        <a href="pick.html" class="active">實戰選股</a>
+        <a href="compare.html">組合比較</a>
+        <a href="score.html">評分排名</a>
+        <a href="allocate.html">資產配置</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="fund-title-bar">
+    <div class="container fund-title-inner">
+      <div>
+        <h1 class="fund-name">實戰選股</h1>
+        <p class="fund-meta">從 ETF 成分股以四階段（初步排除 → 基本面評分 → 風險檢查 → 三檔代表股）選出三檔，追蹤選股日之後的報酬率並與 0050 比較</p>
+      </div>
+    </div>
+  </div>
+
+  <main class="container page-main">
+    <div class="card">
+      <div class="controls">
+        <div class="ctl">
+          <label for="savedSelect">已存的選股結果</label>
+          <select id="savedSelect"><option value="">載入中…</option></select>
+        </div>
+        <div class="ctl">
+          <label for="pickDate">選股日</label>
+          <input type="date" id="pickDate" value="2026-11-09" />
+        </div>
+        <div class="ctl">
+          <label for="etfSelect">母體（成分股名單）</label>
+          <select id="etfSelect"></select>
+        </div>
+        <div class="ctl">
+          <button id="runBtn" class="btn btn-primary" style="width:100%;justify-content:center;padding:10px">執行選股</button>
+        </div>
+      </div>
+      <p class="hint" style="font-size:.75rem;color:var(--text-muted);margin-top:10px">選已存的結果會直接顯示；按「執行選股」會用選股日之前的資料重新計算並存檔（第一次約 5 分鐘）。</p>
+    </div>
+
+    <div id="result"></div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container"><p>資料來源：FinMind、Yahoo Finance｜本平台僅供學術研究，不構成投資建議</p></div>
+  </footer>
+
+  <script src="js/api.js?v=2"></script>
+  <script src="js/charts.js?v=2"></script>
+  <script>
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+    const num = (v, d = 1) => v == null ? "—" : Number(v).toFixed(d);
+    const pct = v => v == null ? "—" : (v >= 0 ? "+" : "") + (v * 100).toFixed(2) + "%";
+    const cls = v => v == null ? "" : (v >= 0 ? "val-good" : "val-bad");
+    const DIMS = ["獲利能力", "成長能力", "財務穩健", "價值評估"];
+    const SLOT_DIM = {1: "獲利能力", 2: "成長能力", 3: "財務穩健"};
+    let chart = null;
+
+    (async function init() {
+      $("runBtn").addEventListener("click", runPick);
+      $("savedSelect").addEventListener("change", () => $("savedSelect").value && loadSaved($("savedSelect").value));
+      try {
+        const etfs = await apiFetch("/etfs");
+        $("etfSelect").innerHTML = etfs.map(e =>
+          `<option value="${esc(e.etf_id)}" ${e.etf_id === "0050@2026-10-16" ? "selected" : ""}>${esc(e.etf_id.split("@")[0])}｜${esc(e.as_of || "")} 名單（${e.count} 檔）</option>`).join("");
+      } catch (err) { $("etfSelect").innerHTML = `<option value="0050@2026-10-16">0050｜2026-10-16 名單</option>`; }
+      await refreshSaved();
+    })();
+
+    async function refreshSaved(select) {
+      try {
+        const list = await apiFetch("/picks");
+        if (!list.length) {
+          $("savedSelect").innerHTML = `<option value="">（還沒有選股結果）</option>`;
+          $("result").innerHTML = `<p class="placeholder-text" style="text-align:center;padding:48px 0">還沒有選股結果，選好選股日後按「執行選股」。</p>`;
+          return;
+        }
+        $("savedSelect").innerHTML = list.map(s =>
+          `<option value="${esc(s.pick_date)}">${esc(s.pick_date)}｜${esc(s.picks.join("、"))}</option>`).join("");
+        const target = select || list[0].pick_date;
+        $("savedSelect").value = target;
+        await loadSaved(target);
+      } catch (err) { showError("result", err.message); }
+    }
+
+    async function runPick() {
+      $("runBtn").disabled = true;
+      $("result").innerHTML = `<div class="loading"><div class="spinner"></div>抓取財報、股價並計算中…（第一次約 5 分鐘）</div>`;
+      try {
+        const d = $("pickDate").value;
+        await apiFetch(`/picks/run?date=${encodeURIComponent(d)}&etf=${encodeURIComponent($("etfSelect").value)}`);
+        await refreshSaved(d);
+      } catch (err) { showError("result", err.message); }
+      finally { $("runBtn").disabled = false; }
+    }
+
+    async function loadSaved(date) {
+      $("result").innerHTML = `<div class="loading"><div class="spinner"></div>載入中…</div>`;
+      try {
+        const d = await apiFetch(`/picks/${date}`);
+        $("pickDate").value = d.pick_date;
+        renderPick(d);
+        $("trackBox").innerHTML = `<div class="loading"><div class="spinner"></div>計算選股日至今報酬率…</div>`;
+        try { renderTrack(await apiFetch(`/picks/${date}/track`)); }
+        catch (err) { $("trackBox").innerHTML = `<p class="notice warn">報酬率追蹤：${esc(err.message)}</p>`; }
+      } catch (err) { showError("result", err.message); }
+    }
+
+    // ── 選股結果 ─────────────────────────────────
+    function renderPick(d) {
+      const c = d.counts, r = d.rules;
+      const cards = d.picks.map(p => {
+        const hl = SLOT_DIM[p.slot];
+        const close = p.pick_close != null ? `選股日收盤 ${p.pick_close}` : `尚未收盤（參考 ${esc(p.ref_close_date)} 收盤 ${p.ref_close}）`;
+        return `<div class="pick-card">
+          <span class="tag">第 ${p.slot} 檔｜${esc(p.title)}</span>
+          <h3>${esc(p.name)}</h3>
+          <div class="mono">${esc(p.stock_id)}｜${esc(p.industry)}｜比較對象：${esc(p.peer_group)}（${p.peer_size} 檔）</div>
+          <div class="dims">
+            ${DIMS.map(k => `<div class="${k === hl || (p.slot === 3 && k === "價值評估") ? "hl" : ""}">${k}<b>${num(p.scores[k])}</b></div>`).join("")}
+            <div>總分<b>${num(p.total_score)}</b></div><div>總分名次<b>${p.total_rank}</b></div>
+          </div>
+          <div class="reason-text">${esc(p.reason)}</div>
+          ${(p.warn || []).map(w => `<span class="warn-text">⚠ ${esc(w)}</span>`).join("")}
+          <div class="pick-foot"><span>${close}</span><a href="${esc(p.mops_news)}" target="_blank" rel="noopener">重大訊息（MOPS）↗</a></div>
+        </div>`;
+      }).join("");
+
+      const ranked = d.stocks.filter(s => s.rank != null);
+      const out1 = d.stocks.filter(s => s.stage === 1), out3 = d.stocks.filter(s => s.stage === 3);
+
+      $("result").innerHTML = `
+        <p class="notice">選股日 ${esc(d.pick_date)}｜母體 ${esc(d.universe)}（${c.universe} 檔）→ 第一階段通過 ${c.stage1_passed} 檔 → 第三階段通過 ${c.stage3_passed} 檔｜
+          財報 ${d.fiscal_years[0]}–${d.fiscal_years[1]} 年、季報 ${esc(d.quarters[0])}–${esc(d.quarters[d.quarters.length - 1])}｜估值取選股日前一交易日</p>
+
+        <h2 class="section-title">入選三檔</h2>
+        <div class="pick-grid">${cards}</div>
+
+        <h2 class="section-title">報酬率追蹤（選股日收盤 → 最新收盤）</h2>
+        <div id="trackBox"></div>
+
+        <h2 class="section-title">評分排名（通過第三階段，依總分）</h2>
+        <div class="card"><div class="table-wrapper"><table class="funds-table">
+          <thead><tr><th>名次</th><th>代號</th><th>名稱</th><th>比較對象</th>
+            ${DIMS.map(k => `<th class="num">${k}<span class="w-sub">${r.dimensions[k]}%</span></th>`).join("")}
+            <th class="num">總分</th><th class="num">穩健價值</th><th class="num">60日波動率</th><th>備註</th></tr></thead>
+          <tbody>${ranked.map(s => `<tr class="${s.picked ? "picked" : ""}">
+            <td class="num">${s.rank}</td><td class="mono">${esc(s.stock_id)}</td>
+            <td>${esc(s.name)}${s.picked ? `<span class="warn-text">★ 第 ${s.picked} 檔</span>` : ""}</td>
+            <td>${esc(s.peer_group)}<span class="w-sub">${esc(s.industry)}</span></td>
+            ${DIMS.map(k => `<td class="num">${num(s[k])}</td>`).join("")}
+            <td class="num"><b>${num(s["總分"])}</b></td><td class="num">${num(s["穩健價值分數"])}</td>
+            <td class="num">${num(s.volatility_60d)}%</td>
+            <td>${(s.warn || []).map(w => `<span class="warn-text">${esc(w)}</span>`).join("")}${(s.na || []).length ? `<span class="w-sub">N/A：${esc(s.na.join("、"))}</span>` : ""}</td>
+          </tr>`).join("")}</tbody>
+        </table></div></div>
+
+        <h2 class="section-title">排除名單</h2>
+        <div class="card"><div class="table-wrapper"><table class="funds-table">
+          <thead><tr><th>階段</th><th>代號</th><th>名稱</th><th>原因</th></tr></thead>
+          <tbody>${[...out1, ...out3].map(s => `<tr class="out"><td>第 ${s.stage} 階段</td><td class="mono">${esc(s.stock_id)}</td>
+            <td>${esc(s.name)}</td><td class="reason">${esc(s.exclude.join("；"))}</td></tr>`).join("") || `<tr><td colspan="4">無</td></tr>`}</tbody>
+        </table></div></div>
+
+        <h2 class="section-title">選股規則</h2>
+        <div class="card"><ol class="rule-list">
+          <li>初步排除：最近 3 個完整年度 + 連續 8 季財報缺漏、最近 3 年有 2 年以上稅後淨利 &lt; 0、近 20 日均成交金額 &lt; ${r.min_avg_money_20d / 1e4} 萬</li>
+          <li>基本面評分：13 項指標換算成百分位（同產業比較；同產業不到 ${r.min_group} 檔改跟全部成分股比），依權重算出四大構面分數與總分</li>
+          <li>風險檢查：近 60 日年化波動率 ${r.vol_warn_pct}–${r.vol_exclude_pct} 百分位提醒、${r.vol_exclude_pct} 百分位以上排除；重大訊息人工檢查</li>
+          <li>三檔代表股（不重複）：獲利能力最高、成長能力最高、估值分數 ≥ ${r.value_ok} 者中財務穩健最高</li>
+        </ol></div>`;
+    }
+
+    // ── 報酬率追蹤 ───────────────────────────────
+    function renderTrack(t) {
+      const notReady = !t.days;
+      const rows = t.picks.map(p => `<tr><td>第 ${p.slot} 檔｜${esc(p.title)}</td><td class="mono">${esc(p.stock_id)}</td><td>${esc(p.name)}</td>
+        <td class="num">${p.pick_close ?? "—"}</td><td class="num ${cls(p.period_return)}">${pct(p.period_return)}</td></tr>`).join("");
+      $("trackBox").innerHTML = `
+        <div class="summary-grid">
+          <div class="summary-card"><div class="metric-label">三檔等權重組合</div>
+            <div class="metric-value ${cls(t.portfolio.period_return)}">${pct(t.portfolio.period_return)}</div>
+            <div class="sub">${esc(t.pick_date)} ～ ${esc(t.last_date || "—")}（${t.days} 個交易日）</div></div>
+          <div class="summary-card"><div class="metric-label">${esc(t.benchmark.label)}</div>
+            <div class="metric-value ${cls(t.benchmark.period_return)}">${pct(t.benchmark.period_return)}</div>
+            <div class="sub">同期間</div></div>
+          <div class="summary-card"><div class="metric-label">超額報酬</div>
+            <div class="metric-value ${cls(t.excess_return)}">${pct(t.excess_return)}</div>
+            <div class="sub">組合 − 0050</div></div>
+        </div>
+        ${notReady ? `<p class="notice">選股日之後還沒有交易日資料，收盤後再回來看。</p>` : ""}
+        ${t.adjusted ? "" : `<p class="notice warn">部分股票使用未還原收盤價，期間內若有除息，報酬率會略為低估。</p>`}
+        <div class="card chart-card" style="margin:16px 0"><h3 class="card-title">走勢比較（選股日收盤 = 100）</h3>
+          <div class="chart-box"><canvas id="trackChart"></canvas></div></div>
+        <div class="card"><div class="table-wrapper"><table class="funds-table">
+          <thead><tr><th>類型</th><th>代號</th><th>名稱</th><th class="num">選股日收盤</th><th class="num">報酬率</th></tr></thead>
+          <tbody>${rows}</tbody></table></div></div>`;
+      drawChart(t);
+    }
+
+    function drawChart(t) {
+      if (chart) chart.destroy();
+      const lines = [
+        { label: t.portfolio.label, series: t.portfolio.series, color: CHART_COLORS.gold, width: 3 },
+        { label: t.benchmark.label, series: t.benchmark.series, color: "#E6EDF3", width: 2, dash: [6, 4] },
+        ...t.picks.filter(p => p.series).map((p, i) => ({
+          label: `${p.name}（${p.stock_id}）`, series: p.series, color: ["#60A5FA", "#3DD68C", "#A78BFA"][i % 3], width: 1.5 })),
+      ];
+      const dates = [...new Set(lines.flatMap(l => l.series.map(p => p.date)))].sort();
+      chart = new Chart($("trackChart").getContext("2d"), {
+        type: "line",
+        data: { labels: dates, datasets: lines.map(l => {
+          const m = new Map(l.series.map(p => [p.date, p.normalized]));
+          return { label: l.label, data: dates.map(d => m.get(d) ?? null), borderColor: l.color, backgroundColor: "transparent",
+                   borderWidth: l.width, borderDash: l.dash || [], pointRadius: dates.length < 30 ? 3 : 0, tension: .2, spanGaps: true };
+        }) },
+        options: { ...BASE_OPTIONS, maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
+          plugins: { ...BASE_OPTIONS.plugins, tooltip: { ...BASE_OPTIONS.plugins.tooltip,
+            callbacks: { label: it => it.raw == null ? null : ` ${it.dataset.label}：${Number(it.raw).toFixed(2)}` } } } },
+      });
+    }
+  </script>
+</body>
+</html>

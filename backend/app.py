@@ -478,5 +478,58 @@ def etf_screen(etf_id):
     })
 
 
+# ══════════════════════════════════════════════
+# 實戰選股（第 5 週）：規則見 calculators/pick_engine.py
+# ══════════════════════════════════════════════
+from calculators import pick_engine
+
+
+# ── GET /picks ─────────────────────────────────
+@app.route("/picks", methods=["GET"])
+def picks_list():
+    """已存的選股結果（backend/picks/picks_<日期>.json）"""
+    return jsonify(pick_engine.list_saved())
+
+
+# ── GET /picks/run?date=2026-11-09&etf=0050@2026-10-16 ──
+@app.route("/picks/run", methods=["GET"])
+def picks_run():
+    """執行四階段選股並存檔（第一次約 5 分鐘，之後有快取）"""
+    try:
+        d = date.fromisoformat(request.args.get("date", "2026-11-09"))
+    except ValueError:
+        return jsonify({"error": "日期格式錯誤（YYYY-MM-DD）"}), 400
+    if d > date.today():
+        return jsonify({"error": "選股日不能晚於今天"}), 400
+    try:
+        result = pick_engine.run_pick(d, request.args.get("etf", pick_engine.DEFAULT_ETF))
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    pick_engine.save(result)
+    return jsonify(result)
+
+
+# ── GET /picks/<日期> ──────────────────────────
+@app.route("/picks/<pick_date>", methods=["GET"])
+def picks_get(pick_date):
+    try:
+        return jsonify(pick_engine.load(pick_date))
+    except FileNotFoundError:
+        return jsonify({"error": f"沒有 {pick_date} 的選股結果"}), 404
+
+
+# ── GET /picks/<日期>/track ────────────────────
+@app.route("/picks/<pick_date>/track", methods=["GET"])
+def picks_track(pick_date):
+    """選股日收盤到今天的報酬率：三檔、等權重組合、0050"""
+    try:
+        result = pick_engine.load(pick_date)
+    except FileNotFoundError:
+        return jsonify({"error": f"沒有 {pick_date} 的選股結果"}), 404
+    if not any(p.get("pick_close") for p in result["picks"]):
+        result = pick_engine.fill_close(pick_date)      # 選股時還沒收盤，這裡補上
+    return jsonify(pick_engine.track(result, request.args.get("end")))
+
+
 if __name__ == "__main__":
     app.run(debug=True, port=5000)

@@ -42,3 +42,6 @@ backend/scraper/cache/fin_*.json
 __pycache__/
 .pytest_cache/
 backend/picks/
+backend/scraper/cache/pick_*.json
+backend/scraper/cache/val_*.json
+backend/picks/
