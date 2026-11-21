@@ -479,7 +479,7 @@ def etf_screen(etf_id):
 
 
 # ══════════════════════════════════════════════
-# 實戰選股（第 5 週）：規則見 calculators/pick_engine.py
+# 實戰選股：規則見 calculators/pick_engine.py（v1 原版、v2 新版兩種都保留）
 # ══════════════════════════════════════════════
 from calculators import pick_engine
 
@@ -491,7 +491,7 @@ def picks_list():
     return jsonify(pick_engine.list_saved())
 
 
-# ── GET /picks/run?date=2026-11-09&etf=0050@2026-10-16 ──
+# ── GET /picks/run?date=2026-11-09&etf=0050@2026-10-16&method=v1 ──
 @app.route("/picks/run", methods=["GET"])
 def picks_run():
     """執行四階段選股並存檔（第一次約 5 分鐘，之後有快取）"""
@@ -502,32 +502,39 @@ def picks_run():
     if d > date.today():
         return jsonify({"error": "選股日不能晚於今天"}), 400
     try:
-        result = pick_engine.run_pick(d, request.args.get("etf", pick_engine.DEFAULT_ETF))
+        result = pick_engine.run_pick(d, request.args.get("etf", pick_engine.DEFAULT_ETF),
+                                      method=request.args.get("method", pick_engine.DEFAULT_METHOD))
     except ValueError as e:
         return jsonify({"error": str(e)}), 400
     pick_engine.save(result)
     return jsonify(result)
 
 
-# ── GET /picks/<日期> ──────────────────────────
-@app.route("/picks/<pick_date>", methods=["GET"])
-def picks_get(pick_date):
+# ── GET /picks/methods ─────────────────────────
+@app.route("/picks/methods", methods=["GET"])
+def picks_methods():
+    return jsonify([{"method": k, "label": v} for k, v in pick_engine.METHODS.items()])
+
+
+# ── GET /picks/<日期>_<版本>，例如 /picks/2026-11-09_v1 ──
+@app.route("/picks/<pick_id>", methods=["GET"])
+def picks_get(pick_id):
     try:
-        return jsonify(pick_engine.load(pick_date))
+        return jsonify(pick_engine.load(pick_id))
     except FileNotFoundError:
-        return jsonify({"error": f"沒有 {pick_date} 的選股結果"}), 404
+        return jsonify({"error": f"沒有 {pick_id} 的選股結果"}), 404
 
 
-# ── GET /picks/<日期>/track ────────────────────
-@app.route("/picks/<pick_date>/track", methods=["GET"])
-def picks_track(pick_date):
+# ── GET /picks/<日期>_<版本>/track ──────────────
+@app.route("/picks/<pick_id>/track", methods=["GET"])
+def picks_track(pick_id):
     """選股日收盤到今天的報酬率：三檔、等權重組合、0050"""
     try:
-        result = pick_engine.load(pick_date)
+        result = pick_engine.load(pick_id)
     except FileNotFoundError:
-        return jsonify({"error": f"沒有 {pick_date} 的選股結果"}), 404
+        return jsonify({"error": f"沒有 {pick_id} 的選股結果"}), 404
     if not any(p.get("pick_close") for p in result["picks"]):
-        result = pick_engine.fill_close(pick_date)      # 選股時還沒收盤，這裡補上
+        result = pick_engine.fill_close(result["id"])   # 選股時還沒收盤，這裡補上
     return jsonify(pick_engine.track(result, request.args.get("end")))
 
 

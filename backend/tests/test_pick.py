@@ -58,3 +58,24 @@ def test_expected_quarters_before_q3_deadline():
     from datetime import date
     q = E.expected_quarters(date(2026, 11, 9))
     assert q[0] == (2026, 2) and q[-1] == (2024, 3)
+
+
+# ── 原版（v1）───────────────────────────────────
+def test_v1_single_stock_industry_scores_100():
+    rows = [{"stock_id": f"{i}", "industry": "半導體業", "roe": float(i)} for i in range(5)]
+    rows.append({"stock_id": "x", "industry": "航運業", "roe": 1.0})
+    s = E.score(_df(rows), "v1")
+    x = s[s.stock_id == "x"].iloc[0]
+    assert x["peer_group"] == "航運業" and x["peer_size"] == 1
+    assert x["總分"] == 100                                # 原版：只跟自己比，每項都是第一名
+
+
+def test_v1_picks_top3_by_total():
+    cand = pd.DataFrame([{"stock_id": s, "總分": t} for s, t in (("A", 90), ("B", 80), ("C", 70), ("D", 60))])
+    picks = E.choose_picks_v1(cand)
+    assert [r["stock_id"] for _, r, _ in picks] == ["A", "B", "C"]
+    assert picks[0][0]["title"] == "總分第 1 名"
+
+
+def test_methods_listed():
+    assert set(E.METHODS) == {"v1", "v2"}

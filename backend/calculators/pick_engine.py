@@ -21,7 +21,10 @@ pick_engine.py — 實戰選股（四階段）
   第三階段 風險
     - 近 60 個交易日年化波動率：75–90 百分位提醒、90–100 百分位排除
     - 重大訊息：人工檢查（附 MOPS 連結）
-  第四階段 三檔代表股（不重複）
+  兩種版本（method），可以同時保留、各自追蹤報酬率：
+    v1 原版（11/10 回報）：同產業百分位（產業只有 1、2 檔也只跟自己比），第四階段取總分前三名
+    v2 新版（11/17 回報）：小產業改跟全部成分股比，第四階段改為三種代表股各一檔（如下）
+  第四階段（v2）三檔代表股（不重複）
     1. 高獲利代表：獲利能力分數最高；同分比 ROE → ROA → 營業利益率
     2. 高成長代表：剩餘股票中成長能力分數最高；同分比營收成長率 → EPS 成長率 → 稅後淨利成長率
     3. 穩健價值代表：剩餘股票中，估值分數 ≥ 50（同組中位數以上）者，財務穩健分數最高；
@@ -76,6 +79,12 @@ IND = {k: dict(label=l, dim=d, weight=w, higher=h, unit=u) for k, l, d, w, h, u 
 DIMENSIONS   = {"獲利能力": 30, "成長能力": 30, "財務穩健": 20, "價值評估": 20}
 FINANCIAL_NA = {"gross_margin", "operating_margin", "debt_ratio", "current_ratio"}
 PARTIAL_OK   = {"eps_growth"}
+
+METHODS = {
+    "v1": "原版：總分前三名",
+    "v2": "新版：獲利、成長、穩健價值代表股各一檔",
+}
+DEFAULT_METHOD = "v2"
 
 PICK_SLOTS = [
     dict(slot=1, title="高獲利代表股", dim="獲利能力", tie=[("roe", True), ("roa", True), ("operating_margin", True)]),
@@ -205,11 +214,19 @@ def percentile(values: pd.Series, higher: bool) -> pd.Series:
     return (r - 0.5) / n * 100
 
 
-def score(df: pd.DataFrame) -> pd.DataFrame:
-    """df：通過第一階段的股票，含各指標數值、industry。回傳加上 p_*、比較組、構面分數、總分"""
+def percentile_v1(values: pd.Series, higher: bool) -> pd.Series:
+    """原版百分位：名次 / 檔數 × 100（第一名一定是 100，只有一檔時也是 100）"""
+    return values.astype(float).rank(pct=True, ascending=higher) * 100
+
+
+def score(df: pd.DataFrame, method: str = DEFAULT_METHOD) -> pd.DataFrame:
+    """df：通過第一階段的股票，含各指標數值、industry。回傳加上 p_*、比較組、構面分數、總分
+    v1：一律同產業比、percentile_v1；v2：同產業不到 MIN_GROUP 檔改跟全部成分股比、percentile"""
     df = df.copy()
     counts = df["industry"].value_counts()
-    df["peer_group"] = df["industry"].map(lambda x: x if counts.get(x, 0) >= MIN_GROUP else "全部成分股")
+    min_group = MIN_GROUP if method == "v2" else 1
+    pct_fn = percentile if method == "v2" else percentile_v1
+    df["peer_group"] = df["industry"].map(lambda x: x if counts.get(x, 0) >= min_group else "全部成分股")
     df["peer_size"]  = df["peer_group"].map(lambda g: int(counts.get(g, 0)) if g != "全部成分股" else len(df))
 
     for key, ind in IND.items():
@@ -217,7 +234,7 @@ def score(df: pd.DataFrame) -> pd.DataFrame:
         for g in df["peer_group"].unique():
             members = df.index[df["peer_group"] == g]
             base = df[key] if g == "全部成分股" else df.loc[members, key]   # 小產業跟全部成分股比
-            p.loc[members] = percentile(base, ind["higher"]).loc[members]
+            p.loc[members] = pct_fn(base, ind["higher"]).loc[members]
         df[f"p_{key}"] = p
 
     for dim in DIMENSIONS:
@@ -266,6 +283,12 @@ def choose_picks(cand: pd.DataFrame):
     return out
 
 
+def choose_picks_v1(cand: pd.DataFrame):
+    """原版第四階段：總分前三名（cand 已依總分排序）"""
+    return [(dict(slot=i + 1, title=f"總分第 {i + 1} 名", dim=None), row, "")
+            for i, (_, row) in enumerate(cand.head(3).iterrows())]
+
+
 def _fmt_val(key, v):
     if v is None or pd.isna(v):
         return "—"
@@ -273,7 +296,20 @@ def _fmt_val(key, v):
     return f"{v:.2f}{'%' if u == '%' else ' ' + u}"
 
 
+def _reason_v1(row):
+    parts = [f"總分 {row['總分']:.1f}（第 {int(row['rank'])} 名）",
+             "構面分數：" + "、".join(f"{d} {row[d]:.1f}" for d in DIMENSIONS if pd.notna(row[d]))]
+    top = sorted(((row[f"p_{k}"], k) for k in IND if pd.notna(row.get(f"p_{k}")) and pd.notna(row.get(k))),
+                 reverse=True)[:3]
+    if top:
+        parts.append("領先指標：" + "、".join(f"{IND[k]['label']} {_fmt_val(k, row[k])}（第 {p:.0f} 百分位）" for p, k in top))
+    parts.append(f"比較對象：{row['peer_group']}（{int(row['peer_size'])} 檔）")
+    return "；".join(parts)
+
+
 def _reason(slot, row, note):
+    if slot["dim"] is None:
+        return _reason_v1(row)
     dim = slot["dim"]
     parts = [f"{dim}分數 {row[dim]:.1f}，為候選股中最高"]
     if slot["slot"] == 3:
@@ -303,7 +339,9 @@ def _clean(v):
     return v
 
 
-def run_pick(pick: date, etf_id: str = DEFAULT_ETF, progress=None) -> dict:
+def run_pick(pick: date, etf_id: str = DEFAULT_ETF, progress=None, method: str = DEFAULT_METHOD) -> dict:
+    if method not in METHODS:
+        raise ValueError(f"不支援的版本：{method}（可用 {', '.join(METHODS)}）")
     etf = get_constituents(etf_id)
     if not etf:
         raise ValueError(f"找不到成分股名單 {etf_id}")
@@ -364,9 +402,10 @@ def run_pick(pick: date, etf_id: str = DEFAULT_ETF, progress=None) -> dict:
     s1 = df[df["stage"].isna()].copy()
     if s1.empty:
         raise ValueError("沒有股票通過第一階段")
-    s1 = score(s1)
+    s1 = score(s1, method)
 
-    s1["vol_pct"] = percentile(s1["volatility_60d"], higher=True)   # 波動越大，百分位越高
+    vol_fn = percentile if method == "v2" else percentile_v1
+    s1["vol_pct"] = vol_fn(s1["volatility_60d"], higher=True)   # 波動越大，百分位越高
     for i, r in s1.iterrows():
         if pd.notna(r["vol_pct"]) and r["vol_pct"] > VOL_EXCLUDE:
             s1.at[i, "exclude"] = r["exclude"] + [f"波動率 {r['volatility_60d']:.1f}%（第 {r['vol_pct']:.0f} 百分位）"]
@@ -376,7 +415,7 @@ def run_pick(pick: date, etf_id: str = DEFAULT_ETF, progress=None) -> dict:
 
     cand = s1[s1["stage"].isna()].sort_values("總分", ascending=False).copy()
     cand["rank"] = range(1, len(cand) + 1)
-    chosen = choose_picks(cand)
+    chosen = choose_picks(cand) if method == "v2" else choose_picks_v1(cand)
 
     picks = []
     for slot, row, note in chosen:
@@ -384,9 +423,9 @@ def run_pick(pick: date, etf_id: str = DEFAULT_ETF, progress=None) -> dict:
             "slot": slot["slot"], "title": slot["title"],
             "stock_id": row["stock_id"], "name": row["name"], "industry": row["industry"],
             "peer_group": row["peer_group"], "peer_size": int(row["peer_size"]),
-            "scores": {d: _clean(round(row[d], 2)) for d in DIMENSIONS},
-            "total_score": _clean(round(row["總分"], 2)), "total_rank": int(row["rank"]),
-            "stable_value_score": _clean(round(row["穩健價值分數"], 2)),
+            "scores": {d: _clean(round(row[d], 1)) for d in DIMENSIONS},
+            "total_score": _clean(round(row["總分"], 1)), "total_rank": int(row["rank"]),
+            "stable_value_score": _clean(round(row["穩健價值分數"], 1)),
             "warn": row["warn"],
             "reason": _reason(slot, row, note),
             "ref_close": row["ref_close"], "ref_close_date": row["ref_close_date"],
@@ -414,12 +453,13 @@ def run_pick(pick: date, etf_id: str = DEFAULT_ETF, progress=None) -> dict:
     stocks.sort(key=lambda x: (x["rank"] is None, x["rank"] or 0, x["stock_id"]))
 
     return {
+        "id": f"{pick.isoformat()}_{method}", "method": method, "method_label": METHODS[method],
         "pick_date": pick.isoformat(), "universe": etf_id, "benchmark": BENCHMARK,
         "fiscal_years": [end_year - N_YEARS + 1, end_year],
         "quarters": [f"{y}Q{q}" for y, q in reversed(need_q)],
         "created_at": datetime.now().strftime("%Y-%m-%d %H:%M"),
         "rules": {"min_avg_money_20d": MIN_MONEY, "vol_warn_pct": VOL_WARN, "vol_exclude_pct": VOL_EXCLUDE,
-                  "min_group": MIN_GROUP, "value_ok": VALUE_OK, "dimensions": DIMENSIONS,
+                  "min_group": MIN_GROUP if method == "v2" else 1, "value_ok": VALUE_OK, "dimensions": DIMENSIONS,
                   "indicators": [{"key": k, **v} for k, v in IND.items()]},
         "counts": {"universe": len(df), "stage1_passed": len(s1), "stage3_passed": len(cand)},
         "picks": picks,
@@ -430,7 +470,7 @@ def run_pick(pick: date, etf_id: str = DEFAULT_ETF, progress=None) -> dict:
 # ── 存檔 ──────────────────────────────────────────
 def save(result: dict) -> str:
     os.makedirs(PICKS_DIR, exist_ok=True)
-    tag = result["pick_date"]
+    tag = result.get("id") or result["pick_date"]
     path = os.path.join(PICKS_DIR, f"picks_{tag}.json")
     with open(path, "w", encoding="utf-8") as f:
         json.dump(result, f, ensure_ascii=False, indent=2)
@@ -446,29 +486,55 @@ def save(result: dict) -> str:
     return path
 
 
+def _read(path):
+    with open(path, encoding="utf-8") as f:
+        d = json.load(f)
+    if "stocks" not in d:                      # 第 4 週命令列版的舊格式，網頁讀不了
+        return None
+    if "method" not in d:                      # 第 5 週存的檔案（沒有版本欄位）= 新版
+        d.update(id=f"{d['pick_date']}_v2", method="v2", method_label=METHODS["v2"])
+    return d
+
+
 def list_saved():
     if not os.path.isdir(PICKS_DIR):
         return []
-    out = []
-    for fn in sorted(os.listdir(PICKS_DIR), reverse=True):
+    seen = {}
+    for fn in sorted(os.listdir(PICKS_DIR)):
         if fn.startswith("picks_") and fn.endswith(".json"):
             try:
-                d = load(fn[6:-5])
+                d = _read(os.path.join(PICKS_DIR, fn))
             except Exception:
+                d = None
+            if not d:
                 continue
-            out.append({"pick_date": d["pick_date"], "universe": d.get("universe"), "created_at": d.get("created_at"),
-                        "picks": [f"{p['name']}（{p['stock_id']}）" for p in d.get("picks", [])]})
-    return out
+            # 同一個 id 有新舊兩種檔名時，以新檔名（picks_<日期>_<版本>.json）為準
+            if d["id"] in seen and fn == f"picks_{d['pick_date']}.json":
+                continue
+            seen[d["id"]] = {"id": d["id"], "pick_date": d["pick_date"], "method": d["method"],
+                             "method_label": d["method_label"], "universe": d.get("universe"),
+                             "created_at": d.get("created_at"),
+                             "picks": [f"{p['name']}（{p['stock_id']}）" for p in d.get("picks", [])]}
+    return sorted(seen.values(), key=lambda x: (x["pick_date"], x["method"]), reverse=True)
 
 
-def load(pick_date: str) -> dict:
-    with open(os.path.join(PICKS_DIR, f"picks_{pick_date}.json"), encoding="utf-8") as f:
-        return json.load(f)
+def load(pick_id: str) -> dict:
+    """pick_id：<日期>_<版本>，例如 2026-11-09_v1；只給日期時當作新版"""
+    if "_" not in pick_id:
+        pick_id = f"{pick_id}_v2"
+    date_str = pick_id.split("_")[0]
+    for fn in (f"picks_{pick_id}.json", f"picks_{date_str}.json"):
+        path = os.path.join(PICKS_DIR, fn)
+        if os.path.exists(path):
+            d = _read(path)
+            if d and d["id"] == pick_id:
+                return d
+    raise FileNotFoundError(pick_id)
 
 
-def fill_close(pick_date: str) -> dict:
-    d = load(pick_date)
-    day = datetime.strptime(pick_date, "%Y-%m-%d").date()
+def fill_close(pick_id: str) -> dict:
+    d = load(pick_id)
+    day = datetime.strptime(d["pick_date"], "%Y-%m-%d").date()
     for p in d["picks"]:
         p["pick_close"] = _close_on(p["stock_id"], day)
     save(d)
@@ -499,6 +565,7 @@ def track(result: dict, end: str = None) -> dict:
 
     p_ret, b_ret = ret(port), ret(bench)
     return {
+        "id": result.get("id"), "method": result.get("method"), "method_label": result.get("method_label"),
         "pick_date": start, "end": end,
         "last_date": port.index[-1].strftime("%Y-%m-%d") if len(port) else None,
         "days": max(len(port) - 1, 0),

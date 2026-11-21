@@ -4,6 +4,8 @@ pick_stocks.py — 實戰選股（命令列版）
 放在 backend/tools/，在 backend 資料夾執行：
     python tools/pick_stocks.py                     # 選股（選股日預設 2026-11-09）
     python tools/pick_stocks.py --date 2026-11-09
+    python tools/pick_stocks.py --method v1         # 原版：總分前三名
+    python tools/pick_stocks.py --method v2         # 新版：獲利、成長、穩健價值代表股（預設）
     python tools/pick_stocks.py --fill-close        # 收盤後補選股日收盤價
 
 規則與計算都在 calculators/pick_engine.py（網站「實戰選股」頁共用同一份）。
@@ -24,18 +26,20 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--date", default="2026-11-09")
     ap.add_argument("--etf", default=E.DEFAULT_ETF)
+    ap.add_argument("--method", default=E.DEFAULT_METHOD, choices=list(E.METHODS))
     ap.add_argument("--fill-close", action="store_true")
     a = ap.parse_args()
 
     if a.fill_close:
-        d = E.fill_close(a.date)
+        d = E.fill_close(f"{a.date}_{a.method}")
         for p in d["picks"]:
             print(f"{p['stock_id']} {p['name']} {a.date} 收盤 {p['pick_close']}")
         return
 
     pick = datetime.strptime(a.date, "%Y-%m-%d").date()
-    print(f"選股日 {pick}｜母體 {a.etf}")
-    res = E.run_pick(pick, a.etf, progress=lambda i, n, sid, name: print(f"  [{i:2d}/{n}] {sid} {name}      ", end="\r"))
+    print(f"選股日 {pick}｜母體 {a.etf}｜{E.METHODS[a.method]}")
+    res = E.run_pick(pick, a.etf, method=a.method,
+                     progress=lambda i, n, sid, name: print(f"  [{i:2d}/{n}] {sid} {name}      ", end="\r"))
     path = E.save(res)
     c = res["counts"]
     print(f"\n\n第一階段通過 {c['stage1_passed']} / {c['universe']} 檔，第三階段通過 {c['stage3_passed']} 檔"

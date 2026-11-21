@@ -65,7 +65,7 @@
     <div class="container fund-title-inner">
       <div>
         <h1 class="fund-name">實戰選股</h1>
-        <p class="fund-meta">從 ETF 成分股以四階段（初步排除 → 基本面評分 → 風險檢查 → 三檔代表股）選出三檔，追蹤選股日之後的報酬率並與 0050 比較</p>
+        <p class="fund-meta">從 ETF 成分股以四階段（初步排除 → 基本面評分 → 風險檢查 → 選出三檔）選股，提供原版與新版兩種選法，追蹤選股日之後的報酬率並與 0050 比較</p>
       </div>
     </div>
   </div>
@@ -82,6 +82,13 @@
           <input type="date" id="pickDate" value="2026-11-09" />
         </div>
         <div class="ctl">
+          <label for="methodSelect">選股版本</label>
+          <select id="methodSelect">
+            <option value="v1">原版：總分前三名</option>
+            <option value="v2" selected>新版：獲利、成長、穩健價值各一檔</option>
+          </select>
+        </div>
+        <div class="ctl">
           <label for="etfSelect">母體（成分股名單）</label>
           <select id="etfSelect"></select>
         </div>
@@ -89,7 +96,7 @@
           <button id="runBtn" class="btn btn-primary" style="width:100%;justify-content:center;padding:10px">執行選股</button>
         </div>
       </div>
-      <p class="hint" style="font-size:.75rem;color:var(--text-muted);margin-top:10px">選已存的結果會直接顯示；按「執行選股」會用選股日之前的資料重新計算並存檔（第一次約 5 分鐘）。</p>
+      <p class="hint" style="font-size:.75rem;color:var(--text-muted);margin-top:10px">選已存的結果會直接顯示；按「執行選股」會用選股日、選股版本重新計算並存檔（第一次約 5 分鐘）。原版與新版各自存檔、各自追蹤報酬率，互不覆蓋。</p>
     </div>
 
     <div id="result"></div>
@@ -131,8 +138,8 @@
           return;
         }
         $("savedSelect").innerHTML = list.map(s =>
-          `<option value="${esc(s.pick_date)}">${esc(s.pick_date)}｜${esc(s.picks.join("、"))}</option>`).join("");
-        const target = select || list[0].pick_date;
+          `<option value="${esc(s.id)}">${esc(s.pick_date)}｜${s.method === "v1" ? "原版" : "新版"}｜${esc(s.picks.join("、"))}</option>`).join("");
+        const target = list.some(s => s.id === select) ? select : list[0].id;
         $("savedSelect").value = target;
         await loadSaved(target);
       } catch (err) { showError("result", err.message); }
@@ -142,21 +149,22 @@
       $("runBtn").disabled = true;
       $("result").innerHTML = `<div class="loading"><div class="spinner"></div>抓取財報、股價並計算中…（第一次約 5 分鐘）</div>`;
       try {
-        const d = $("pickDate").value;
-        await apiFetch(`/picks/run?date=${encodeURIComponent(d)}&etf=${encodeURIComponent($("etfSelect").value)}`);
-        await refreshSaved(d);
+        const d = $("pickDate").value, m = $("methodSelect").value;
+        const res = await apiFetch(`/picks/run?date=${encodeURIComponent(d)}&etf=${encodeURIComponent($("etfSelect").value)}&method=${m}`);
+        await refreshSaved(res.id);
       } catch (err) { showError("result", err.message); }
       finally { $("runBtn").disabled = false; }
     }
 
-    async function loadSaved(date) {
+    async function loadSaved(id) {
       $("result").innerHTML = `<div class="loading"><div class="spinner"></div>載入中…</div>`;
       try {
-        const d = await apiFetch(`/picks/${date}`);
+        const d = await apiFetch(`/picks/${id}`);
         $("pickDate").value = d.pick_date;
+        $("methodSelect").value = d.method;
         renderPick(d);
         $("trackBox").innerHTML = `<div class="loading"><div class="spinner"></div>計算選股日至今報酬率…</div>`;
-        try { renderTrack(await apiFetch(`/picks/${date}/track`)); }
+        try { renderTrack(await apiFetch(`/picks/${id}/track`)); }
         catch (err) { $("trackBox").innerHTML = `<p class="notice warn">報酬率追蹤：${esc(err.message)}</p>`; }
       } catch (err) { showError("result", err.message); }
     }
@@ -165,14 +173,14 @@
     function renderPick(d) {
       const c = d.counts, r = d.rules;
       const cards = d.picks.map(p => {
-        const hl = SLOT_DIM[p.slot];
+        const hl = d.method === "v2" ? SLOT_DIM[p.slot] : null;
         const close = p.pick_close != null ? `選股日收盤 ${p.pick_close}` : `尚未收盤（參考 ${esc(p.ref_close_date)} 收盤 ${p.ref_close}）`;
         return `<div class="pick-card">
-          <span class="tag">第 ${p.slot} 檔｜${esc(p.title)}</span>
+          <span class="tag">${d.method === "v1" ? esc(p.title) : `第 ${p.slot} 檔｜${esc(p.title)}`}</span>
           <h3>${esc(p.name)}</h3>
           <div class="mono">${esc(p.stock_id)}｜${esc(p.industry)}｜比較對象：${esc(p.peer_group)}（${p.peer_size} 檔）</div>
           <div class="dims">
-            ${DIMS.map(k => `<div class="${k === hl || (p.slot === 3 && k === "價值評估") ? "hl" : ""}">${k}<b>${num(p.scores[k])}</b></div>`).join("")}
+            ${DIMS.map(k => `<div class="${k === hl || (hl && p.slot === 3 && k === "價值評估") ? "hl" : ""}">${k}<b>${num(p.scores[k])}</b></div>`).join("")}
             <div>總分<b>${num(p.total_score)}</b></div><div>總分名次<b>${p.total_rank}</b></div>
           </div>
           <div class="reason-text">${esc(p.reason)}</div>
@@ -185,7 +193,7 @@
       const out1 = d.stocks.filter(s => s.stage === 1), out3 = d.stocks.filter(s => s.stage === 3);
 
       $("result").innerHTML = `
-        <p class="notice">選股日 ${esc(d.pick_date)}｜母體 ${esc(d.universe)}（${c.universe} 檔）→ 第一階段通過 ${c.stage1_passed} 檔 → 第三階段通過 ${c.stage3_passed} 檔｜
+        <p class="notice"><strong>${esc(d.method_label)}</strong><br>選股日 ${esc(d.pick_date)}｜母體 ${esc(d.universe)}（${c.universe} 檔）→ 第一階段通過 ${c.stage1_passed} 檔 → 第三階段通過 ${c.stage3_passed} 檔｜
           財報 ${d.fiscal_years[0]}–${d.fiscal_years[1]} 年、季報 ${esc(d.quarters[0])}–${esc(d.quarters[d.quarters.length - 1])}｜估值取選股日前一交易日</p>
 
         <h2 class="section-title">入選三檔</h2>
@@ -220,16 +228,16 @@
         <h2 class="section-title">選股規則</h2>
         <div class="card"><ol class="rule-list">
           <li>初步排除：最近 3 個完整年度 + 連續 8 季財報缺漏、最近 3 年有 2 年以上稅後淨利 &lt; 0、近 20 日均成交金額 &lt; ${r.min_avg_money_20d / 1e4} 萬</li>
-          <li>基本面評分：13 項指標換算成百分位（同產業比較；同產業不到 ${r.min_group} 檔改跟全部成分股比），依權重算出四大構面分數與總分</li>
+          <li>基本面評分：13 項指標換算成百分位（${d.method === "v1" ? "一律同產業比較，產業只有 1、2 檔也只跟自己比" : `同產業比較；同產業不到 ${r.min_group} 檔改跟全部成分股比`}），依權重算出四大構面分數與總分</li>
           <li>風險檢查：近 60 日年化波動率 ${r.vol_warn_pct}–${r.vol_exclude_pct} 百分位提醒、${r.vol_exclude_pct} 百分位以上排除；重大訊息人工檢查</li>
-          <li>三檔代表股（不重複）：獲利能力最高、成長能力最高、估值分數 ≥ ${r.value_ok} 者中財務穩健最高</li>
+          <li>${d.method === "v1" ? "依總分排序，取前三名" : `三檔代表股（不重複）：獲利能力最高、成長能力最高、估值分數 ≥ ${r.value_ok} 者中財務穩健最高`}</li>
         </ol></div>`;
     }
 
     // ── 報酬率追蹤 ───────────────────────────────
     function renderTrack(t) {
       const notReady = !t.days;
-      const rows = t.picks.map(p => `<tr><td>第 ${p.slot} 檔｜${esc(p.title)}</td><td class="mono">${esc(p.stock_id)}</td><td>${esc(p.name)}</td>
+      const rows = t.picks.map(p => `<tr><td>${t.method === "v1" ? esc(p.title) : `第 ${p.slot} 檔｜${esc(p.title)}`}</td><td class="mono">${esc(p.stock_id)}</td><td>${esc(p.name)}</td>
         <td class="num">${p.pick_close ?? "—"}</td><td class="num ${cls(p.period_return)}">${pct(p.period_return)}</td></tr>`).join("");
       $("trackBox").innerHTML = `
         <div class="summary-grid">
