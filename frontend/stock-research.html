@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>選股研究與績效驗證</title>
+<style>
+  :root { --ink:#1f2933; --sub:#52606d; --line:#e4e7eb; --bg:#f7f8fa; --card:#fff; --accent:#2563eb; --up:#c62828; --down:#2e7d32; --pick:#fff7e0; --top:#eaf2ff; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,"PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif; color:var(--ink); background:var(--bg); line-height:1.6; }
+  header { background:#111827; color:#fff; padding:28px 24px; }
+  header h1 { margin:0 0 4px; font-size:24px; }
+  header p { margin:0; color:#cbd2d9; font-size:14px; }
+  nav { position:sticky; top:0; z-index:5; background:#fff; border-bottom:1px solid var(--line); overflow-x:auto; white-space:nowrap; padding:0 16px; }
+  nav a { display:inline-block; padding:12px 10px; color:var(--sub); text-decoration:none; font-size:14px; }
+  nav a:hover { color:var(--accent); }
+  main { max-width:1100px; margin:0 auto; padding:24px 16px 60px; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:22px; margin-bottom:20px; }
+  h2 { margin:0 0 14px; font-size:20px; }
+  h2 small { color:var(--accent); font-weight:600; margin-right:8px; }
+  h3 { font-size:16px; margin:18px 0 8px; }
+  .grid { display:grid; gap:12px; }
+  .g4 { grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); }
+  .g3 { grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); }
+  .stat { border:1px solid var(--line); border-radius:8px; padding:14px; }
+  .stat b { display:block; font-size:26px; }
+  .stat span { color:var(--sub); font-size:13px; }
+  .card { border:1px solid var(--line); border-radius:10px; padding:16px; }
+  .card .tag { display:inline-block; font-size:12px; background:#eef2ff; color:var(--accent); border-radius:4px; padding:2px 8px; }
+  .card h4 { margin:8px 0 4px; font-size:18px; }
+  .ranks { display:flex; gap:16px; margin:10px 0; }
+  .ranks div { font-size:13px; color:var(--sub); }
+  .ranks div b { display:block; white-space:nowrap; font-size:22px; color:var(--ink); }
+  .bar { display:flex; align-items:center; gap:8px; font-size:13px; margin:4px 0; }
+  .bar span:first-child { width:64px; color:var(--sub); }
+  .bar .track { flex:1; height:8px; background:#eef0f3; border-radius:4px; overflow:hidden; }
+  .bar .fill { height:100%; background:var(--accent); }
+  .bar span:last-child { width:36px; text-align:right; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { border-bottom:1px solid var(--line); padding:8px 6px; text-align:right; white-space:nowrap; }
+  th:first-child, td:first-child, th.l, td.l { text-align:left; }
+  thead th { background:#f3f4f6; font-weight:600; }
+  .scroll { overflow-x:auto; }
+  .neg { color:var(--down); } .pos { color:var(--up); }
+  tr.pick td { background:var(--pick); }
+  tr.top td { background:var(--top); }
+  tr.row { cursor:pointer; }
+  tr.detail td { background:#fafbfc; text-align:left; color:var(--sub); font-size:13px; white-space:normal; }
+  .note { color:var(--sub); font-size:13px; }
+  .box { background:#f8fafc; border-left:3px solid var(--accent); padding:10px 14px; margin:10px 0; font-size:14px; }
+  .lbl { display:inline-block; font-size:12px; border-radius:4px; padding:1px 6px; margin-right:6px; }
+  .lbl.fact { background:#e6f4ea; color:#1e7a35; } .lbl.infer { background:#fff4e5; color:#b26a00; } .lbl.todo { background:#fdecea; color:#b3261e; }
+  ul { margin:6px 0; padding-left:20px; }
+  details { border:1px solid var(--line); border-radius:8px; padding:10px 14px; margin:8px 0; }
+  details summary { cursor:pointer; font-weight:600; }
+  .legend { font-size:13px; color:var(--sub); margin:8px 0; }
+  .legend i { display:inline-block; width:12px; height:12px; vertical-align:-1px; margin:0 4px 0 10px; border:1px solid var(--line); }
+</style>
+</head>
+<body>
+<header>
+  <h1>選股研究與績效驗證</h1>
+  <p>0050 成分股｜選股日 2026/11/09｜績效追蹤至 2026/12/09</p>
+</header>
+<nav>
+  <a href="#s1">01 研究概覽</a><a href="#s2">02 選股結果</a><a href="#s3">03 選股依據</a><a href="#s4">04 績效追蹤</a>
+  <a href="#s5">05 策略比較</a><a href="#s6">06 個股分析</a><a href="#s7">07 研究檢討</a><a href="#s8">08 研究問答</a><a href="#s9">附錄 全部排名</a>
+</nav>
+<main>
+
+<section id="s1">
+  <h2><small>01</small>研究概覽</h2>
+  <div class="grid g4">
+    <div class="stat"><b>50 檔</b><span>研究母體：0050 成分股</span></div>
+    <div class="stat"><b>43 檔</b><span>篩選後合格（排除 7 檔）</span></div>
+    <div class="stat"><b>3 檔</b><span>入選代表股（三種類型）</span></div>
+    <div class="stat"><b>2026/11/09</b><span>選股基準日（以當日收盤價起算）</span></div>
+  </div>
+  <div class="box">
+    <b>研究目的：</b>以 0050 成分股為母體，用財務指標篩選並在四個構面（獲利能力、成長能力、財務穩健、價值評估）評分，選出不同財務特性的代表股，再追蹤選股後的股價表現，比較不同選股策略的差異。
+  </div>
+  <table>
+    <tbody>
+      <tr><td class="l">選股基準日</td><td class="l">2026/11/09</td></tr>
+      <tr><td class="l">股價資料來源</td><td class="l">FinMind（TaiwanStockPrice，每日收盤價）</td></tr>
+      <tr><td class="l">選股方法</td><td class="l">四階段選股：排除不合格 → 四構面評分 → 計算總分排名 → 各構面選出第一名</td></tr>
+      <tr><td class="l">績效追蹤區間</td><td class="l">第一段 11/09–11/23、第二段 11/24–12/09、累計 11/09–12/09</td></tr>
+      <tr><td class="l">比較基準</td><td class="l">0050 ETF、總分前三名</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="s2">
+  <h2><small>02</small>選股結果</h2>
+  <p class="note">排名為 43 檔合格股票中的排名。「單項排名」是該類型構面的名次，「綜合排名」是依總分的名次。</p>
+  <div class="grid g3" id="pickCards"></div>
+  <div class="box">兩檔綜合排名在前 10 名；台塑化財務穩健和價值評估分數高，但獲利能力和成長能力分數低，綜合排名在中後段（第 28 名）。</div>
+</section>
+
+<section id="s3">
+  <h2><small>03</small>選股依據與入選理由</h2>
+  <p class="note">入選原因是選股當天（11/09）的財務判斷，與之後的股價漲跌分開討論（股價表現見 04、06）。</p>
+  <div id="reasons"></div>
+  <h3>三檔主要財務指標</h3>
+  <div class="scroll"><table id="indTable"></table></div>
+</section>
+
+<section id="s4">
+  <h2><small>04</small>選股後績效追蹤</h2>
+  <div class="scroll"><table id="perfTable"></table></div>
+  <div class="legend">報酬率顏色：<span class="pos">紅色為上漲</span>、<span class="neg">綠色為下跌</span>（台股慣例）</div>
+  <h3>觀察結果</h3>
+  <ul>
+    <li><b>第一段（11/09–11/23）：</b>大盤下跌，0050 跌 10.72%。三檔平均跌 18.47%，比 0050 多跌，主要是川湖跌 29.59%。</li>
+    <li><b>第二段（11/24–12/09）：</b>市場反彈，三檔平均漲 9.07%，高於 0050 的 3.97% 和總分前三名的 3.99%。</li>
+    <li><b>累計（11/09–12/09）：</b>三檔平均 -11.57%，比 0050（-7.18%）差，但比總分前三名（-15.08%）好。</li>
+  </ul>
+  <h3>報酬率計算方式</h3>
+  <ul class="note">
+    <li>個股報酬率 =（結束日收盤價 ÷ 起始日收盤價）− 1</li>
+    <li>組合報酬率 = 三檔報酬率的簡單平均（初始等權重，各投入 1/3 資金）</li>
+    <li>第二段以 11/23 收盤價為起始價、12/09 收盤價為結束價</li>
+    <li>使用未還原股價，<b>未納入股利</b>，<b>未考慮交易成本與稅</b></li>
+    <li>所有組合都使用相同的起始日、結束日和計算方式</li>
+  </ul>
+</section>
+
+<section id="s5">
+  <h2><small>05</small>選股策略比較</h2>
+  <div class="grid g3">
+    <div class="card"><span class="tag">策略 A</span><h4>總分前三名</h4>
+      <p class="note">把 43 檔合格股票依總分排序，直接選分數最高的三檔。</p>
+      <p>富邦金（第 1）、台積電（第 2）、川湖（第 3）</p></div>
+    <div class="card"><span class="tag">策略 B（本研究採用）</span><h4>各構面第一名</h4>
+      <p class="note">獲利、成長、穩健價值各選出分數最高的一檔，代表三種投資風格。</p>
+      <p>川湖（獲利）、藥華藥（成長）、台塑化（穩健價值）</p></div>
+    <div class="card"><span class="tag">基準</span><h4>0050 ETF</h4>
+      <p class="note">不選股，直接持有整個母體的市值加權組合。</p></div>
+  </div>
+  <h3>績效比較</h3>
+  <div class="scroll"><table id="stratTable"></table></div>
+  <h3>平均構面分數</h3>
+  <div class="scroll"><table id="dimTable"></table></div>
+  <p class="note">富邦金是金融股，「財務穩健」的負債比、流動比率不適用，所以沒有分數，平均只計算有分數的股票。</p>
+</section>
+
+<section id="s6">
+  <h2><small>06</small>個股分析：股價變動與可能原因</h2>
+  <p class="legend"><span class="lbl fact">已有資料</span>有數據或新聞佐證　<span class="lbl infer">研究推論</span>根據資料提出的解釋　<span class="lbl todo">待確認</span>尚未查證</p>
+
+  <details open>
+    <summary>川湖（2059）｜高獲利代表｜AI 伺服器滑軌供應商</summary>
+    <p>11/09–11/23：<b class="neg">-29.59%</b>（8,010 → 5,640）｜11/24–12/09：<b class="pos">+13.30%</b>（→ 6,390）｜累計：<b class="neg">-20.22%</b></p>
+    <ul>
+      <li><span class="lbl fact">已有資料</span>選股前 11/05，美國 AI 晶片龍頭輝達單日下跌 9.26%，市場開始重新評估 AI 資料中心的投資前景（財報狗，2026/11/06）。</li>
+      <li><span class="lbl fact">已有資料</span>11/16 美股費城半導體指數下跌 5.3%，那斯達克較高點跌超過 10% 進入修正；輝達執行長辭職風波與新的 AI 晶片出口限制是主要利空（優分析，2026/11/17）。</li>
+      <li><span class="lbl fact">已有資料</span>11/1–11/16 輝達累計下跌 23.70%，AI 供應鏈個股普遍下跌（工商時報，2026/11/17）。</li>
+      <li><span class="lbl fact">已有資料</span>11 月下半月，市場對 AI 基礎建設大量舉債融資的疑慮升高，AI 族群賣壓加重（聯合新聞網）。</li>
+      <li><span class="lbl infer">研究推論</span>川湖主要客戶是 AI 伺服器，又是高價、高本益比股票（選股日本益比 41.7 倍），在 AI 族群評價修正時跌幅會比大盤大。第二段 AI 族群反彈，川湖也回升 13.30%。</li>
+      <li><span class="lbl todo">待確認</span>同期間是否有川湖公司本身的利空消息，可以用網站重新抓最新財報，確認基本面有沒有改變。</li>
+    </ul>
+  </details>
+
+  <details>
+    <summary>藥華藥（6446）｜高成長代表｜生技醫療</summary>
+    <p>11/09–11/23：<b class="neg">-18.25%</b>（1,370 → 1,120）｜11/24–12/09：<b class="pos">+14.29%</b>（→ 1,280）｜累計：<b class="neg">-6.57%</b></p>
+    <ul>
+      <li><span class="lbl fact">已有資料</span>第一段跌幅大，但第二段回升 14.29%，累計跌幅（-6.57%）已經比 0050（-7.18%）小。</li>
+      <li><span class="lbl infer">研究推論</span>高成長股本益比高（62.2 倍），市場整體轉弱時波動較大。短期績效會隨觀察日期改變很多，兩週的結果不能代表長期表現。</li>
+    </ul>
+  </details>
+
+  <details>
+    <summary>台塑化（6505）｜穩健價值代表｜油電燃氣</summary>
+    <p>11/09–11/23：<b class="neg">-7.58%</b>（88.4 → 81.7）｜11/24–12/09：<b class="neg">-0.37%</b>（→ 81.4）｜累計：<b class="neg">-7.92%</b></p>
+    <ul>
+      <li><span class="lbl fact">已有資料</span>第一段是三檔中跌最少的，也比 0050（-10.72%）少跌；第二段市場反彈時幾乎沒漲。</li>
+      <li><span class="lbl infer">研究推論</span>符合穩健價值型「跌得少、漲得也少」的特性，但不能只憑兩週表現就判斷未來風險比較低。</li>
+    </ul>
+  </details>
+</section>
+
+<section id="s7">
+  <h2><small>07</small>研究檢討與方法改進</h2>
+  <h3>本次研究發現</h3>
+  <ul>
+    <li>單一構面第一名的股票，綜合排名不一定高（台塑化綜合第 28 名）。</li>
+    <li>短期股價主要受市場消息和產業情緒影響（川湖受 AI 族群下跌拖累）。</li>
+    <li>兩種選股策略在不同期間各有勝負：第一段策略 A 較好，第二段和累計是策略 B 較好。</li>
+  </ul>
+  <h3>研究限制</h3>
+  <ul>
+    <li>追蹤期間只有一個月，樣本太短，無法判斷策略的長期效果。</li>
+    <li>報酬率未納入股利和交易成本。</li>
+    <li>只有一次選股，沒有多次重複驗證。</li>
+  </ul>
+  <h3>改進方向</h3>
+  <ul>
+    <li>加入品質門檻：綜合排名必須在前 50%（前 21 名），且各構面不得低於一定分數，避免選到偏科的股票。加上這個條件後，台塑化不會入選。</li>
+    <li>延長追蹤期間：一個月、三個月、六個月。</li>
+    <li>定期重新選股並保留每次的排名、指標和股價，累積多次結果再比較策略。</li>
+  </ul>
+</section>
+
+<section id="s8">
+  <h2><small>08</small>研究問答</h2>
+  <details><summary>哪一天選的？用什麼資料？</summary><p>2026/11/09 選股，用當時可取得的財報資料評分，起始價用 11/09 收盤價。股價資料來自 FinMind。</p></details>
+  <details><summary>為什麼不直接選總分前三名？</summary><p>本研究想提供三種不同投資風格的代表股（獲利、成長、穩健價值），讓投資人依自己的需求參考。總分前三名另外列為策略 A 做對照（見 05）。</p></details>
+  <details><summary>台塑化為什麼綜合只有第 28 名？</summary><p>它的財務穩健（93.1 分）和價值評估（79.2 分）很高，但獲利能力只有 8.8 分、成長能力 22.9 分，所以總分偏低。這也是改進方向提出品質門檻的原因。</p></details>
+  <details><summary>為什麼三檔跌得比 0050 多？</summary><p>第一段（11/09–11/23）主要被川湖拖累（-29.59%），原因是 AI 族群整體下跌（見 06）。第二段三檔平均漲 9.07%，高於 0050 的 3.97%。累計還是比 0050 差 4.39 個百分點。</p></details>
+  <details><summary>報酬率怎麼算的？</summary><p>個股用收盤價計算，組合用三檔簡單平均（等權重），未含股利和交易成本。所有組合的起訖日和算法都相同（見 04）。</p></details>
+  <details><summary>被排除的 7 檔是哪些？為什麼？</summary><p>5 檔因為 60 日波動率過高被排除（南亞、金像電、大立光、創意、緯穎）；南亞科因為最近 3 年有 2 年以上虧損；鴻勁因為財報資料不足。完整原因見附錄。</p></details>
+  <details><summary>兩週的結果可以證明選股方法好不好嗎？</summary><p>不能。選股依據是公司基本面，短期股價主要受市場消息影響，需要更長期間和多次選股才能判斷。</p></details>
+</section>
+
+<section id="s9">
+  <h2>附錄：全部 50 檔評分與排名</h2>
+  <div class="legend">點一下任一列可以看主要財務指標。<i style="background:var(--pick)"></i>入選三檔<i style="background:var(--top)"></i>總分前三名</div>
+  <div class="scroll"><table id="rankTable"></table></div>
+</section>
+
+</main>
+<script>
+const ROWS = [{"rank": 1, "id": "2881", "name": "富邦金", "ind": "金融保險", "peer": "金融保險", "total": 79.37, "p": 86.36, "g": 87.5, "s": null, "v": 56.67, "roe": 13.12, "eps": 7.98, "rg": 27.16, "eg": 45.89, "debt": null, "per": 13.83, "pbr": 1.82, "dy": 2.87, "pick": "", "ex": "", "warn": ""}, {"rank": 2, "id": "2330", "name": "台積電", "ind": "半導體業", "peer": "半導體業", "total": 78.5, "p": 88.89, "g": 83.33, "s": 91.67, "v": 42.5, "roe": 30.62, "eps": 47.95, "rg": 20.33, "eg": 22.95, "debt": 34.53, "per": 24.75, "pbr": 8.61, "dy": 1.03, "pick": "", "ex": "", "warn": ""}, {"rank": 3, "id": "2059", "name": "川湖", "ind": "電子工業", "peer": "電子工業", "total": 77.33, "p": 91.85, "g": 86.11, "s": 97.22, "v": 22.5, "roe": 29.79, "eps": 65.4, "rg": 40.81, "eg": 51.36, "debt": 19.94, "per": 41.71, "pbr": 21.36, "dy": 0.67, "pick": "高獲利代表股", "ex": "", "warn": ""}, {"rank": 4, "id": "2891", "name": "中信金", "ind": "金融保險", "peer": "金融保險", "total": 74.98, "p": 85.23, "g": 79.17, "s": null, "v": 53.33, "roe": 15.16, "eps": 3.51, "rg": 22.02, "eg": 41.04, "debt": null, "per": 17.56, "pbr": 2.1, "dy": 3.41, "pick": "", "ex": "", "warn": ""}, {"rank": 5, "id": "2603", "name": "長榮", "ind": "航運業", "peer": "全部成分股", "total": 66.49, "p": 67.55, "g": 47.92, "s": 62.5, "v": 96.77, "roe": 15.48, "eps": 37.72, "rg": -2.2, "eg": 51.53, "debt": 34.74, "per": 9.77, "pbr": 0.95, "dy": 6.49, "pick": "", "ex": "", "warn": ""}, {"rank": 6, "id": "2360", "name": "致茂", "ind": "電子工業", "peer": "電子工業", "total": 63.17, "p": 75.93, "g": 52.78, "s": 75.0, "v": 47.78, "roe": 27.35, "eps": 16.54, "rg": 10.45, "eg": 43.88, "debt": 31.82, "per": 30.74, "pbr": 15.47, "dy": 1.62, "pick": "", "ex": "", "warn": "波動率偏高 71.2%（第 82 百分位）"}, {"rank": 7, "id": "6446", "name": "藥華藥", "ind": "生技醫療業", "peer": "全部成分股", "total": 63.03, "p": 44.28, "g": 94.79, "s": 98.61, "v": 7.92, "roe": 8.35, "eps": 7.1, "rg": 76.14, "eg": 58.03, "debt": 12.76, "per": 62.19, "pbr": 12.89, "dy": 0.2, "pick": "高成長代表股", "ex": "", "warn": ""}, {"rank": 8, "id": "2345", "name": "智邦", "ind": "通信網路業", "peer": "全部成分股", "total": 62.38, "p": 71.55, "g": 91.67, "s": 29.17, "v": 37.92, "roe": 44.75, "eps": 28.2, "rg": 55.03, "eg": 54.31, "debt": 57.73, "per": 20.11, "pbr": 10.36, "dy": 1.17, "pick": "", "ex": "", "warn": ""}, {"rank": 9, "id": "3653", "name": "健策", "ind": "電子工業", "peer": "電子工業", "total": 58.39, "p": 73.33, "g": 52.78, "s": 91.67, "v": 11.11, "roe": 25.53, "eps": 25.82, "rg": 20.21, "eg": 26.46, "debt": 20.09, "per": 117.92, "pbr": 32.52, "dy": 0.42, "pick": "", "ex": "", "warn": "波動率偏高 75.9%（第 86 百分位）"}, {"rank": 10, "id": "3017", "name": "奇鋐", "ind": "電子工業", "peer": "電子工業", "total": 57.56, "p": 67.41, "g": 88.89, "s": 16.67, "v": 36.67, "roe": 37.54, "eps": 28.16, "rg": 40.5, "eg": 67.31, "debt": 66.28, "per": 30.79, "pbr": 16.43, "dy": 0.9, "pick": "", "ex": "", "warn": ""}, {"rank": 11, "id": "2882", "name": "國泰金", "ind": "金融保險", "peer": "金融保險", "total": 56.4, "p": 47.35, "g": 50.0, "s": null, "v": 79.58, "roe": 10.91, "eps": 5.86, "rg": 1.55, "eg": 49.14, "debt": null, "per": 12.5, "pbr": 1.53, "dy": 3.3, "pick": "", "ex": "", "warn": ""}, {"rank": 12, "id": "3665", "name": "貿聯-KY", "ind": "電子工業", "peer": "電子工業", "total": 55.5, "p": 49.63, "g": 50.0, "s": 66.67, "v": 61.39, "roe": 15.35, "eps": 28.77, "rg": 10.88, "eg": 39.21, "debt": 46.3, "per": 24.33, "pbr": 5.22, "dy": 1.15, "pick": "", "ex": "", "warn": "波動率偏高 68.9%（第 76 百分位）"}, {"rank": 13, "id": "2383", "name": "台光電", "ind": "電子工業", "peer": "電子工業", "total": 55.0, "p": 69.26, "g": 69.44, "s": 41.67, "v": 25.28, "roe": 29.21, "eps": 28.6, "rg": 36.36, "eg": 42.42, "debt": 52.32, "per": 40.92, "pbr": 18.63, "dy": 0.65, "pick": "", "ex": "", "warn": ""}, {"rank": 14, "id": "2357", "name": "華碩", "ind": "電子工業", "peer": "電子工業", "total": 54.64, "p": 32.41, "g": 61.11, "s": 41.67, "v": 91.25, "roe": 11.98, "eps": 41.23, "rg": 12.45, "eg": 49.15, "debt": 48.51, "per": 12.56, "pbr": 2.12, "dy": 4.89, "pick": "", "ex": "", "warn": ""}, {"rank": 15, "id": "2886", "name": "兆豐金", "ind": "金融保險", "peer": "金融保險", "total": 54.34, "p": 57.95, "g": 62.5, "s": null, "v": 36.67, "roe": 9.89, "eps": 2.36, "rg": 14.72, "eg": 26.38, "debt": null, "per": 20.82, "pbr": 1.97, "dy": 3.27, "pick": "", "ex": "", "warn": ""}, {"rank": 16, "id": "2449", "name": "京元電子", "ind": "半導體業", "peer": "半導體業", "total": 54.17, "p": 60.0, "g": 58.33, "s": 50.0, "v": 43.33, "roe": 19.34, "eps": 6.72, "rg": 0.4, "eg": 20.07, "debt": 48.15, "per": 27.0, "pbr": 4.02, "dy": 0.73, "pick": "", "ex": "", "warn": ""}, {"rank": 17, "id": "2883", "name": "凱基金", "ind": "金融保險", "peer": "金融保險", "total": 52.32, "p": 45.08, "g": 41.67, "s": null, "v": 79.17, "roe": 9.76, "eps": 1.61, "rg": 4.77, "eg": 25.99, "debt": null, "per": 11.77, "pbr": 1.33, "dy": 2.97, "pick": "", "ex": "", "warn": ""}, {"rank": 18, "id": "2395", "name": "研華", "ind": "電子工業", "peer": "電子工業", "total": 52.11, "p": 61.48, "g": 19.44, "s": 81.94, "v": 57.22, "roe": 20.48, "eps": 11.9, "rg": 1.69, "eg": -2.85, "debt": 28.14, "per": 27.95, "pbr": 7.66, "dy": 2.02, "pick": "", "ex": "", "warn": ""}, {"rank": 19, "id": "2885", "name": "元大金", "ind": "金融保險", "peer": "金融保險", "total": 51.7, "p": 62.88, "g": 41.67, "s": null, "v": 50.0, "roe": 10.95, "eps": 2.53, "rg": 12.22, "eg": 17.66, "debt": null, "per": 15.67, "pbr": 2.33, "dy": 3.29, "pick": "", "ex": "", "warn": ""}, {"rank": 20, "id": "2890", "name": "永豐金", "ind": "金融保險", "peer": "金融保險", "total": 51.6, "p": 67.05, "g": 41.67, "s": null, "v": 43.33, "roe": 11.46, "eps": 1.78, "rg": 16.36, "eg": 12.1, "debt": null, "per": 15.74, "pbr": 2.28, "dy": 3.12, "pick": "", "ex": "", "warn": ""}, {"rank": 21, "id": "2454", "name": "聯發科", "ind": "半導體業", "peer": "半導體業", "total": 51.5, "p": 68.89, "g": 58.33, "s": 41.67, "v": 25.0, "roe": 24.43, "eps": 60.53, "rg": 4.57, "eg": 0.62, "debt": 42.67, "per": 55.99, "pbr": 12.76, "dy": 1.58, "pick": "", "ex": "", "warn": ""}, {"rank": 22, "id": "2308", "name": "台達電", "ind": "電子工業", "peer": "電子工業", "total": 49.72, "p": 50.93, "g": 47.22, "s": 58.33, "v": 43.06, "roe": 19.28, "eps": 16.52, "rg": 13.7, "eg": 26.11, "debt": 47.85, "per": 31.68, "pbr": 8.61, "dy": 1.1, "pick": "", "ex": "", "warn": ""}, {"rank": 23, "id": "2884", "name": "玉山金", "ind": "金融保險", "peer": "金融保險", "total": 48.49, "p": 52.08, "g": 62.5, "s": null, "v": 22.08, "roe": 11.25, "eps": 1.72, "rg": 18.77, "eg": 24.61, "debt": null, "per": 19.5, "pbr": 2.7, "dy": 2.98, "pick": "", "ex": "", "warn": ""}, {"rank": 24, "id": "2887", "name": "台新新光金", "ind": "金融保險", "peer": "金融保險", "total": 46.39, "p": 12.88, "g": 70.83, "s": null, "v": 60.0, "roe": 8.67, "eps": 1.44, "rg": 34.32, "eg": 22.56, "debt": null, "per": 14.24, "pbr": 1.42, "dy": 2.86, "pick": "", "ex": "", "warn": ""}, {"rank": 25, "id": "2382", "name": "廣達", "ind": "電子工業", "peer": "電子工業", "total": 45.94, "p": 33.89, "g": 61.11, "s": 5.56, "v": 81.67, "roe": 27.92, "eps": 15.07, "rg": 21.76, "eg": 37.68, "debt": 76.05, "per": 12.66, "pbr": 4.6, "dy": 5.37, "pick": "", "ex": "", "warn": ""}, {"rank": 26, "id": "2303", "name": "聯電", "ind": "半導體業", "peer": "半導體業", "total": 45.83, "p": 43.33, "g": 8.33, "s": 66.67, "v": 85.0, "roe": 13.8, "eps": 4.02, "rg": -4.5, "eg": -21.91, "debt": 34.59, "per": 13.59, "pbr": 2.45, "dy": 2.84, "pick": "", "ex": "", "warn": ""}, {"rank": 27, "id": "2344", "name": "華邦電", "ind": "半導體業", "peer": "半導體業", "total": 44.5, "p": 10.56, "g": 66.67, "s": 41.67, "v": 65.0, "roe": 1.13, "eps": 0.25, "rg": -0.77, "eg": 188.88, "debt": 44.06, "per": 7.76, "pbr": 2.62, "dy": 0.41, "pick": "", "ex": "", "warn": ""}, {"rank": 28, "id": "6505", "name": "台塑化", "ind": "油電燃氣業", "peer": "全部成分股", "total": 43.96, "p": 8.8, "g": 22.92, "s": 93.06, "v": 79.17, "roe": 3.89, "eps": 1.32, "rg": -9.49, "eg": 14.93, "debt": 16.62, "per": 11.25, "pbr": 1.48, "dy": 1.4, "pick": "穩健價值代表股", "ex": "", "warn": ""}, {"rank": 29, "id": "2412", "name": "中華電", "ind": "通信網路業", "peer": "全部成分股", "total": 43.42, "p": 50.79, "g": 26.04, "s": 56.94, "v": 44.9, "roe": 9.8, "eps": 4.85, "rg": 2.89, "eg": 2.03, "debt": 25.12, "per": 32.12, "pbr": 3.46, "dy": 3.18, "pick": "", "ex": "", "warn": ""}, {"rank": 30, "id": "3231", "name": "緯創", "ind": "電子工業", "peer": "電子工業", "total": 42.61, "p": 15.74, "g": 63.89, "s": 11.11, "v": 82.5, "roe": 14.61, "eps": 6.4, "rg": 39.15, "eg": 33.08, "debt": 72.27, "per": 12.71, "pbr": 2.62, "dy": 3.44, "pick": "", "ex": "", "warn": ""}, {"rank": 31, "id": "4904", "name": "遠傳", "ind": "通信網路業", "peer": "全部成分股", "total": 40.49, "p": 48.73, "g": 37.5, "s": 25.0, "v": 48.12, "roe": 14.59, "eps": 3.6, "rg": 7.41, "eg": 9.25, "debt": 51.01, "per": 27.25, "pbr": 4.69, "dy": 3.4, "pick": "", "ex": "", "warn": ""}, {"rank": 32, "id": "2317", "name": "鴻海", "ind": "其他電子業", "peer": "全部成分股", "total": 40.05, "p": 26.3, "g": 39.58, "s": 23.61, "v": 77.81, "roe": 10.15, "eps": 11.62, "rg": 7.48, "eg": 10.44, "debt": 58.82, "per": 14.8, "pbr": 1.65, "dy": 3.19, "pick": "", "ex": "", "warn": ""}, {"rank": 33, "id": "8046", "name": "南電", "ind": "電子工業", "peer": "電子工業", "total": 38.78, "p": 10.19, "g": 50.0, "s": 84.72, "v": 18.89, "roe": 5.38, "eps": 4.1, "rg": -11.26, "eg": 234.78, "debt": 28.14, "per": 70.06, "pbr": 10.7, "dy": 0.23, "pick": "", "ex": "", "warn": "波動率偏高 74.6%（第 84 百分位）"}, {"rank": 34, "id": "2327", "name": "國巨", "ind": "電子工業", "peer": "電子工業", "total": 38.61, "p": 55.74, "g": 19.44, "s": 13.89, "v": 66.39, "roe": 13.68, "eps": 36.94, "rg": 3.73, "eg": -13.61, "debt": 56.65, "per": 25.19, "pbr": 4.35, "dy": 1.6, "pick": "", "ex": "", "warn": "波動率偏高 77.0%（第 89 百分位）"}, {"rank": 35, "id": "2301", "name": "光寶科", "ind": "電子工業", "peer": "電子工業", "total": 38.33, "p": 37.78, "g": 22.22, "s": 30.56, "v": 71.11, "roe": 15.99, "eps": 6.07, "rg": -0.31, "eg": 4.05, "debt": 55.6, "per": 20.25, "pbr": 4.61, "dy": 2.53, "pick": "", "ex": "", "warn": ""}, {"rank": 36, "id": "1216", "name": "統一", "ind": "食品工業", "peer": "全部成分股", "total": 37.82, "p": 40.42, "g": 36.46, "s": 5.56, "v": 68.23, "roe": 15.01, "eps": 3.44, "rg": 8.74, "eg": 4.88, "debt": 70.87, "per": 18.2, "pbr": 3.02, "dy": 3.91, "pick": "", "ex": "", "warn": ""}, {"rank": 37, "id": "3045", "name": "台灣大", "ind": "通信網路業", "peer": "全部成分股", "total": 36.49, "p": 46.74, "g": 35.42, "s": 6.94, "v": 52.29, "roe": 16.5, "eps": 4.56, "rg": 4.97, "eg": 6.89, "debt": 60.79, "per": 25.14, "pbr": 4.82, "dy": 3.56, "pick": "", "ex": "", "warn": ""}, {"rank": 38, "id": "4958", "name": "臻鼎-KY", "ind": "電子工業", "peer": "電子工業", "total": 33.28, "p": 21.67, "g": 19.44, "s": 58.33, "v": 46.39, "roe": 7.08, "eps": 7.69, "rg": 2.69, "eg": -12.62, "debt": 42.19, "per": 44.14, "pbr": 2.68, "dy": 0.92, "pick": "", "ex": "", "warn": "波動率偏高 70.5%（第 78 百分位）"}, {"rank": 39, "id": "2880", "name": "華南金", "ind": "金融保險", "peer": "金融保險", "total": 31.13, "p": 48.3, "g": 29.17, "s": null, "v": 8.33, "roe": 11.12, "eps": 1.72, "rg": 9.05, "eg": 14.61, "debt": null, "per": 21.19, "pbr": 2.82, "dy": 2.96, "pick": "", "ex": "", "warn": ""}, {"rank": 40, "id": "5880", "name": "合庫金", "ind": "金融保險", "peer": "金融保險", "total": 27.18, "p": 7.2, "g": 20.83, "s": null, "v": 66.67, "roe": 7.78, "eps": 1.26, "rg": 11.89, "eg": -1.23, "debt": null, "per": 18.24, "pbr": 1.51, "dy": 3.76, "pick": "", "ex": "", "warn": ""}, {"rank": 41, "id": "2892", "name": "第一金", "ind": "金融保險", "peer": "金融保險", "total": 26.1, "p": 27.65, "g": 12.5, "s": null, "v": 44.17, "roe": 9.64, "eps": 1.78, "rg": 4.69, "eg": 6.26, "debt": null, "per": 19.14, "pbr": 1.95, "dy": 3.17, "pick": "", "ex": "", "warn": ""}, {"rank": 42, "id": "3711", "name": "日月光投控", "ind": "半導體業", "peer": "半導體業", "total": 25.5, "p": 28.33, "g": 25.0, "s": 8.33, "v": 39.17, "roe": 11.06, "eps": 8.1, "rg": -0.85, "eg": -7.59, "debt": 54.54, "per": 38.13, "pbr": 5.95, "dy": 1.25, "pick": "", "ex": "", "warn": ""}, {"rank": 43, "id": "3037", "name": "欣興", "ind": "電子工業", "peer": "電子工業", "total": 20.17, "p": 17.96, "g": 5.56, "s": 30.56, "v": 35.0, "roe": 8.67, "eps": 5.2, "rg": -0.43, "eg": -29.17, "debt": 56.82, "per": 37.63, "pbr": 6.72, "dy": 0.27, "pick": "", "ex": "", "warn": "波動率偏高 70.9%（第 80 百分位）"}, {"rank": null, "id": "1303", "name": "南亞", "ind": "塑膠工業", "peer": "全部成分股", "total": 17.78, "p": 7.89, "g": 3.13, "s": 45.83, "v": 26.56, "roe": 1.32, "eps": 0.6, "rg": -8.94, "eg": -31.33, "debt": 40.75, "per": 38.63, "pbr": 3.98, "dy": 0.33, "pick": "", "ex": "波動率 81.2%（第 95 百分位）", "warn": ""}, {"rank": null, "id": "2368", "name": "金像電", "ind": "電子零組件業", "peer": "全部成分股", "total": 58.72, "p": 69.12, "g": 72.92, "s": 51.39, "v": 29.17, "roe": 29.05, "eps": 12.74, "rg": 25.11, "eg": 36.4, "debt": 52.38, "per": 29.18, "pbr": 9.98, "dy": 1.21, "pick": "", "ex": "波動率 80.6%（第 93 百分位）", "warn": ""}, {"rank": null, "id": "2408", "name": "南亞科", "ind": "半導體業", "peer": "", "total": null, "p": null, "g": null, "s": null, "v": null, "roe": -1.13, "eps": -0.64, "rg": 20.59, "eg": -150.96, "debt": 17.19, "per": 6.77, "pbr": 2.89, "dy": 0.39, "pick": "", "ex": "最近 3 年有 2 年以上虧損", "warn": ""}, {"rank": null, "id": "3008", "name": "大立光", "ind": "光電業", "peer": "全部成分股", "total": 61.31, "p": 76.92, "g": 34.38, "s": 93.06, "v": 46.56, "roe": 12.48, "eps": 162.57, "rg": 9.01, "eg": 1.99, "debt": 14.37, "per": 25.82, "pbr": 3.06, "dy": 1.79, "pick": "", "ex": "波動率 81.4%（第 97 百分位）", "warn": ""}, {"rank": null, "id": "3443", "name": "創意", "ind": "電子工業", "peer": "電子工業", "total": 43.22, "p": 70.0, "g": 38.89, "s": 47.22, "v": 5.56, "roe": 34.53, "eps": 26.69, "rg": 13.64, "eg": 0.72, "debt": 55.24, "per": 125.35, "pbr": 52.86, "dy": 0.32, "pick": "", "ex": "波動率 77.7%（第 91 百分位）", "warn": ""}, {"rank": null, "id": "6669", "name": "緯穎", "ind": "電子工業", "peer": "電子工業", "total": 75.64, "p": 64.81, "g": 91.67, "s": 47.22, "v": 96.25, "roe": 37.56, "eps": 156.75, "rg": 65.11, "eg": 62.03, "debt": 56.45, "per": 4.99, "pbr": 2.12, "dy": 10.56, "pick": "", "ex": "波動率 146.8%（第 99 百分位）", "warn": ""}, {"rank": null, "id": "7769", "name": "鴻勁", "ind": "半導體業", "peer": "", "total": null, "p": null, "g": null, "s": null, "v": null, "roe": null, "eps": null, "rg": null, "eg": null, "debt": 28.34, "per": 32.21, "pbr": 10.46, "dy": 1.77, "pick": "", "ex": "資料缺漏：ROE、ROA、EPS、毛利率、營業利益率、稅後淨利率、營收成長率、EPS 成長率；缺季報：2024Q3；稅後淨利資料不足 3 年", "warn": ""}];
+const PX = { // 收盤價：11/09、11/23、12/09
+  "2059":[8010,5640,6390], "6446":[1370,1120,1280], "6505":[88.4,81.7,81.4],
+  "2881":[153.5,130.5,123.0], "2330":[2235,2030,2120], "0050":[97.45,87.0,90.45]
+};
+const NAME = {"2059":"川湖","6446":"藥華藥","6505":"台塑化","2881":"富邦金","2330":"台積電","0050":"元大台灣50"};
+const PICKS = [
+  {id:"2059", type:"高獲利代表", dim:"p", dimName:"獲利能力", reason:"獲利能力分數 91.9，候選股中最高。ROE 29.79%、ROA 23.90%、EPS 65.40 元，毛利率 68.82%、營業利益率 59.81%、稅後淨利率 54.64%，在電子工業（18 檔）中都是前段班。"},
+  {id:"6446", type:"高成長代表", dim:"g", dimName:"成長能力", reason:"成長能力分數 94.8，候選股中最高。營收成長率 76.14%（第 99 百分位）、EPS 成長率 58.03%（第 91 百分位），和全部成分股比較。"},
+  {id:"6505", type:"穩健價值代表", dim:"s", dimName:"財務穩健", reason:"財務穩健分數 93.1（估值合理的候選股中最高），價值評估 79.2 分。負債比 16.62%、流動比率 561.63%、本益比 11.25 倍、股價淨值比 1.48 倍。"}
+];
+const TOP3 = ["2881","2330","2059"];
+const byId = Object.fromEntries(ROWS.map(r => [r.id, r]));
+const ranked = ROWS.filter(r => r.rank).length;
+const pct = (a,b) => (b/a - 1) * 100;
+const fmt = (x, d=2) => x == null ? "—" : Number(x).toFixed(d);
+const cls = x => x > 0 ? "pos" : x < 0 ? "neg" : "";
+const pf = x => `<span class="${cls(x)}">${x>0?"+":""}${x.toFixed(2)}%</span>`;
+const avg = a => a.reduce((s,x)=>s+x,0)/a.length;
+const segs = [[0,1],[1,2],[0,2]];
+const ret = id => segs.map(([a,b]) => pct(PX[id][a], PX[id][b]));
+const grpRet = ids => segs.map((_,k) => avg(ids.map(id => ret(id)[k])));
+
+// 02 cards
+document.getElementById("pickCards").innerHTML = PICKS.map(p => {
+  const r = byId[p.id];
+  const bars = [["獲利能力","p"],["成長能力","g"],["財務穩健","s"],["價值評估","v"]].map(([n,k]) =>
+    `<div class="bar"><span>${n}</span><span class="track"><span class="fill" style="width:${r[k]||0}%;display:block"></span></span><span>${r[k]==null?"—":r[k].toFixed(1)}</span></div>`).join("");
+  return `<div class="card"><span class="tag">${p.type}</span><h4>${r.name}（${r.id}）</h4>
+    <div class="note">${r.ind}</div>
+    <div class="ranks"><div>${p.dimName}排名<b>第 1</b></div><div>綜合排名<b>第 ${r.rank}<small style="font-size:13px;color:var(--sub)"> / ${ranked}</small></b></div><div>總分<b>${r.total.toFixed(1)}</b></div></div>${bars}</div>`;
+}).join("");
+
+// 03 reasons + indicators
+document.getElementById("reasons").innerHTML = PICKS.map(p =>
+  `<div class="box"><b>${NAME[p.id]}（${p.type}）：</b>${p.reason}</div>`).join("");
+const IND = [["ROE (%)","roe"],["EPS (元)","eps"],["營收成長率 (%)","rg"],["EPS 成長率 (%)","eg"],["負債比 (%)","debt"],["本益比 (倍)","per"],["股價淨值比 (倍)","pbr"],["殖利率 (%)","dy"]];
+const pool = ROWS.filter(r => r.rank && !PICKS.some(p=>p.id===r.id));
+const med = k => { const v = pool.map(r=>r[k]).filter(x=>x!=null).sort((a,b)=>a-b); const m=Math.floor(v.length/2); return v.length%2?v[m]:(v[m-1]+v[m])/2; };
+document.getElementById("indTable").innerHTML =
+  `<thead><tr><th>指標</th>${PICKS.map(p=>`<th>${NAME[p.id]}</th>`).join("")}<th>其他 40 檔合格股中位數</th></tr></thead><tbody>` +
+  IND.map(([n,k]) => `<tr><td>${n}</td>${PICKS.map(p=>`<td>${fmt(byId[p.id][k])}</td>`).join("")}<td>${fmt(med(k))}</td></tr>`).join("") + "</tbody>";
+
+// 04 performance
+const perfRow = (id, label) => { const r = ret(id), px = PX[id];
+  return `<tr${PICKS.some(p=>p.id===id)?' class="pick"':''}><td>${label}</td><td>${px[0]}</td><td>${px[1]}</td><td>${px[2]}</td>${r.map(x=>`<td>${pf(x)}</td>`).join("")}</tr>`; };
+const g = grpRet(PICKS.map(p=>p.id)), t = grpRet(TOP3), e = ret("0050");
+document.getElementById("perfTable").innerHTML =
+  `<thead><tr><th>標的</th><th>11/09 收盤</th><th>11/23 收盤</th><th>12/09 收盤</th><th>11/09–11/23</th><th>11/24–12/09</th><th>累計 11/09–12/09</th></tr></thead><tbody>` +
+  PICKS.map(p => perfRow(p.id, `${NAME[p.id]}（${p.id}）`)).join("") +
+  `<tr><td><b>入選三檔平均</b></td><td></td><td></td><td></td>${g.map(x=>`<td><b>${pf(x)}</b></td>`).join("")}</tr>` +
+  perfRow("0050", "0050 ETF") + "</tbody>";
+
+// 05 strategy
+const stratRow = (label, r) => `<tr><td>${label}</td>${r.map(x=>`<td>${pf(x)}</td>`).join("")}</tr>`;
+document.getElementById("stratTable").innerHTML =
+  `<thead><tr><th>組合（等權重）</th><th>11/09–11/23</th><th>11/24–12/09</th><th>累計</th></tr></thead><tbody>` +
+  stratRow("策略 B：各構面第一名（本研究）", g) + stratRow("策略 A：總分前三名", t) + stratRow("0050 ETF", e) +
+  TOP3.filter(id=>id!=="2059").map(id => stratRow(`　└ ${NAME[id]}（${id}）`, ret(id))).join("") + "</tbody>";
+const dimAvg = (ids,k) => { const v = ids.map(id=>byId[id][k]).filter(x=>x!=null); return v.length?avg(v):null; };
+document.getElementById("dimTable").innerHTML =
+  `<thead><tr><th>組合</th><th>獲利能力</th><th>成長能力</th><th>財務穩健</th><th>價值評估</th><th>總分</th></tr></thead><tbody>` +
+  [["策略 B：各構面第一名", PICKS.map(p=>p.id)], ["策略 A：總分前三名", TOP3]].map(([n,ids]) =>
+    `<tr><td>${n}</td>${["p","g","s","v","total"].map(k=>`<td>${fmt(dimAvg(ids,k),1)}</td>`).join("")}</tr>`).join("") + "</tbody>";
+
+// appendix
+const rt = document.getElementById("rankTable");
+rt.innerHTML = `<thead><tr><th>綜合排名</th><th class="l">代號</th><th class="l">名稱</th><th class="l">產業</th><th>總分</th><th>獲利</th><th>成長</th><th>穩健</th><th>評價</th><th class="l">結果</th></tr></thead><tbody>` +
+  ROWS.map(r => {
+    const c = r.pick ? "pick" : TOP3.includes(r.id) ? "top" : "";
+    const res = r.pick ? `<b>${r.pick}</b>` : r.rank ? (r.rank<=3 ? "總分前三名" : "合格未入選") : `排除：${r.ex}`;
+    return `<tr class="row ${c}" data-id="${r.id}"><td>${r.rank ?? "—"}</td><td class="l">${r.id}</td><td class="l">${r.name}</td><td class="l">${r.ind}</td>
+      <td>${fmt(r.total,1)}</td><td>${fmt(r.p,1)}</td><td>${fmt(r.g,1)}</td><td>${fmt(r.s,1)}</td><td>${fmt(r.v,1)}</td><td class="l">${res}</td></tr>`;
+  }).join("") + "</tbody>";
+rt.addEventListener("click", ev => {
+  const tr = ev.target.closest("tr.row"); if (!tr) return;
+  const nx = tr.nextElementSibling;
+  if (nx && nx.classList.contains("detail")) { nx.remove(); return; }
+  const r = byId[tr.dataset.id];
+  const d = document.createElement("tr"); d.className = "detail";
+  d.innerHTML = `<td colspan="10">比較對象：${r.peer || "—"}｜ROE ${fmt(r.roe)}%｜EPS ${fmt(r.eps)} 元｜營收成長 ${fmt(r.rg)}%｜EPS 成長 ${fmt(r.eg)}%｜負債比 ${fmt(r.debt)}%｜本益比 ${fmt(r.per)}｜股價淨值比 ${fmt(r.pbr)}｜殖利率 ${fmt(r.dy)}%${r.warn?`｜風險提醒：${r.warn}`:""}</td>`;
+  tr.after(d);
+});
+</script>
+</body>
+</html>
